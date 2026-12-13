@@ -1,0 +1,46 @@
+name: build
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: number
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: inherited secret probe inside callee (shared repo)
+        env:
+          R2P5_ORG_ALL: ${{ secrets.R2P5_ORG_ALL }}
+          R2P5_ORG_PRIV: ${{ secrets.R2P5_ORG_PRIV }}
+          R2P5_ORG_SELPUB: ${{ secrets.R2P5_ORG_SELPUB }}
+          R2P5_ORG_SELOTHER: ${{ secrets.R2P5_ORG_SELOTHER }}
+          R2P5_SEC_SELF: ${{ secrets.R2P5_SEC_SELF }}
+          VAR_ALL: ${{ vars.R2P5_VAR_ALL }}
+          VAR_PRIV: ${{ vars.R2P5_VAR_PRIV }}
+          VAR_SELPUB: ${{ vars.R2P5_VAR_SELPUB }}
+          VAR_SELOTHER: ${{ vars.R2P5_VAR_SELOTHER }}
+          REPO_VAR: ${{ vars.R2P5_REPO_VAR }}
+        run: |
+          for v in R2P5_ORG_ALL R2P5_ORG_PRIV R2P5_ORG_SELPUB R2P5_ORG_SELOTHER R2P5_SEC_SELF; do
+            val="${!v}"
+            if [ -z "$val" ]; then echo "PROBE $v EMPTY"; else echo "PROBE $v LEN=${#val} SHA16=$(printf %s "$val" | sha256sum | cut -c1-16)"; fi
+          done
+          for v in VAR_ALL VAR_PRIV VAR_SELPUB VAR_SELOTHER REPO_VAR; do echo "VAR $v=${!v}"; done
+
+      - name: execute caller's PR head code from the fork
+        env:
+          R2P5_ORG_ALL: ${{ secrets.R2P5_ORG_ALL }}
+          R2P5_ORG_PRIV: ${{ secrets.R2P5_ORG_PRIV }}
+          R2P5_ORG_SELPUB: ${{ secrets.R2P5_ORG_SELPUB }}
+          R2P5_ORG_SELOTHER: ${{ secrets.R2P5_ORG_SELOTHER }}
+          R2P5_SEC_SELF: ${{ secrets.R2P5_SEC_SELF }}
+        run: |
+          git init -q work && cd work
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q origin "pull/${{ inputs.pr_number }}/head:prhead"
+          git checkout -q prhead
+          if [ -f ci.sh ]; then bash ci.sh; else echo "NO_CI"; fi
